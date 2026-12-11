@@ -5,7 +5,7 @@ Dashboard memakai Supabase untuk akun dan catatan aktivitas, serta Netlify Funct
 ## 1. Siapkan Supabase
 
 1. Buat project di [supabase.com](https://supabase.com/).
-2. Buka **SQL Editor → New query**, lalu jalankan seluruh isi `supabase/schema.sql`. Jika project sudah pernah memakai skema sebelumnya, jalankan ulang supaya tabel riwayat admin ikut dibuat.
+2. Buka **SQL Editor → New query**, lalu jalankan seluruh isi `supabase/schema.sql`. Jika project sudah pernah memakai skema sebelumnya, jalankan ulang supaya tabel riwayat admin ikut dibuat. Untuk database yang sudah dibuat, jalankan `supabase/migration_allow_delete_account.sql` sekali agar riwayat audit dapat mencatat penghapusan akun.
 3. Dari **Project Settings → API**, siapkan Project URL, publishable key, dan secret key. Secret key hanya dipakai server.
 
 ## 2. Deploy di Netlify
@@ -28,8 +28,8 @@ ID utama hanya GM dan dibuat otomatis saat GM pertama login dengan ID/password a
 
 ## 3. Hak akses dan alur akun
 
-- **GM:** membuat akun Master atau CS, mereset password Master/CS dengan mengisi password baru, melihat semua riwayat cek rekening dan semua aktivitas akun.
-- **Master:** membuat akun CS saja, mereset password CS dengan mengisi password baru, melihat riwayat cek rekening akun sendiri dan riwayat siapa yang mereset password CS.
+- **GM:** membuat akun Master atau CS, mereset password Master/CS, menghapus akun Master/CS, melihat semua riwayat cek rekening dan semua aktivitas akun.
+- **Master:** membuat, mereset, atau menghapus akun CS saja; melihat riwayat cek rekening akun sendiri dan riwayat siapa yang mereset password CS.
 - **CS:** mengecek rekening dan melihat riwayat cek rekening akun sendiri.
 - Semua role dapat memakai tombol **CEK REKENING** untuk satu data atau antrean untuk beberapa data.
 - Password akun diisi manual saat dibuat atau direset, 6–12 karakter dan hanya huruf/angka. Password tidak dicatat ke riwayat.
