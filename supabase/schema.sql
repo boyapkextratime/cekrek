@@ -28,7 +28,7 @@ create table if not exists public.admin_logs (
   actor_user_id uuid references public.app_users(id) on delete set null,
   actor_username text not null,
   actor_role text not null check (actor_role in ('MASTER', 'GM')),
-  action text not null check (action in ('CREATE_ACCOUNT', 'RESET_PASSWORD')),
+  action text not null check (action in ('CREATE_ACCOUNT', 'RESET_PASSWORD', 'DELETE_ACCOUNT')),
   target_user_id uuid references public.app_users(id) on delete set null,
   target_username text not null,
   target_role text not null check (target_role in ('CS', 'MASTER')),
