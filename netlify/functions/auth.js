@@ -44,8 +44,8 @@ async function login(username, password) {
   const cfg = A.config();
   return A.json(200, { ok: true, profile }, { 'Set-Cookie': A.cookieHeader(A.makeSession(profile.id, cfg.sessionSecret, profile.session_version)) });
 }
-async function writeAdminLog(actor, action, target) {
-  await A.supa('/rest/v1/admin_logs', { method: 'POST', body: { actor_user_id: actor.id, actor_username: actor.username, actor_role: actor.role, action, target_user_id: target.id, target_username: target.username, target_role: target.role }, prefer: 'return=minimal' });
+async function writeAdminLog(actor, action, target, targetId = target.id) {
+  await A.supa('/rest/v1/admin_logs', { method: 'POST', body: { actor_user_id: actor.id, actor_username: actor.username, actor_role: actor.role, action, target_user_id: targetId, target_username: target.username, target_role: target.role }, prefer: 'return=minimal' });
 }
 async function createAccount(actor, body) {
   const username = cleanUsername(body.username), role = String(body.role || '');
@@ -77,6 +77,18 @@ async function resetAccount(actor, body) {
   await A.supa(`/rest/v1/app_users?id=eq.${encodeURIComponent(target.id)}`, { method: 'PATCH', body: { must_change_password: false, session_version: nextVersion } });
   await writeAdminLog(actor, 'RESET_PASSWORD', target);
   return A.json(200, { ok: true, username, message: `Password akun ${target.role} berhasil direset; password yang dimasukkan sekarang aktif.` });
+}
+async function deleteAccount(actor, body) {
+  const username = cleanUsername(body.username);
+  if (!['MASTER', 'GM'].includes(actor.role)) return A.json(403, { message: 'Hanya Master atau GM yang dapat menghapus akun.' });
+  const target = await A.getProfileByUsername(username);
+  const permitted = target && (actor.role === 'GM' ? ['MASTER', 'CS'].includes(target.role) : target.role === 'CS');
+  if (!permitted) return A.json(404, { message: actor.role === 'GM' ? 'Akun Master atau CS tersebut tidak ditemukan.' : 'Master hanya dapat menghapus akun CS.' });
+  await A.supa(`/auth/v1/admin/users/${encodeURIComponent(target.id)}`, { method: 'DELETE' });
+  // Keep an audit entry while removing the FK to the deleted auth user.
+  try { await writeAdminLog(actor, 'DELETE_ACCOUNT', target, null); }
+  catch (error) { console.error('Failed to save account deletion audit record:', error.message); }
+  return A.json(200, { ok: true, username, message: `Akun ${username} berhasil dihapus.` });
 }
 async function changePassword(profile, body) {
   const password = String(body.newPassword || '');
@@ -127,6 +139,7 @@ exports.handler = async event => {
     if (event.httpMethod === 'POST' && action === 'clear-history') return await clearCheckHistory(profile);
     if (event.httpMethod === 'POST' && action === 'create-account') return await createAccount(profile, body);
     if (event.httpMethod === 'POST' && action === 'reset-account') return await resetAccount(profile, body);
+    if (event.httpMethod === 'POST' && action === 'delete-account') return await deleteAccount(profile, body);
     if (event.httpMethod === 'POST' && action === 'change-password') return await changePassword(profile, body);
     return A.json(400, { message: 'Aksi tidak dikenal.' });
   } catch (error) {
