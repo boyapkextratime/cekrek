@@ -159,23 +159,23 @@
     async function checkOne(row){
       if(!row.account)return {...row,status:'NOMOR TIDAK VALID',kind:'error',note:'Nomor rekening tidak terbaca.'};
       if(ewalletNames.has(row.bankDisplay.toUpperCase().replace(/\s+/g,' ')))return {...row,status:'BELUM DIDUKUNG',kind:'error',note:'Endpoint API.CO.ID yang dipakai saat ini hanya memeriksa rekening bank, belum e-wallet.'};
-      const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),25000);
+      const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),60000);
       try{
         const response=await fetch('/api/check',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({bank:row.bankDisplay,accountNumber:row.account,accountName:row.holder}),signal:controller.signal});clearTimeout(timeout);
         let data={};try{data=await response.json()}catch{}
         if(!response.ok){
-          const messages={400:'Bank, nomor, atau nama rekening tidak diterima API.CO.ID.',401:'Sesi login berakhir. Silakan masuk kembali.',403:'Akses API.CO.ID ditolak. Periksa API key dan paket aktif.',429:'Kuota API.CO.ID tercapai.',503:'API_CO_ID_KEY belum diatur di Environment Variables Netlify atau Functions belum di-deploy ulang.'};
+          const messages={400:'Bank, nomor, atau nama rekening tidak diterima API.CO.ID.',401:'Sesi login berakhir. Silakan masuk kembali.',403:'Akses API.CO.ID ditolak. Periksa API key dan paket aktif.',429:'Kuota API.CO.ID tercapai.',502:'API.CO.ID tidak dapat dihubungi atau mengembalikan error 502.',503:'API_CO_ID_KEY belum diatur di Environment Variables Netlify atau Functions belum di-deploy ulang.',504:'API.CO.ID tidak merespons dalam 50 detik.'};
           const nested=data?.data&&typeof data.data==='object'?data.data:{};const detail=data.message||data.error||data.detail||data.description||nested.message||nested.error||nested.detail||'';
           const note=response.status===400?(detail||messages[400]):`${messages[response.status]||'Pengecekan gagal.'}${detail?` Detail: ${detail}`:''}`;
           if(response.status===401)showLogin(messages[401]);
-          return {...row,status:response.status===401?'SESI HABIS':response.status===429?'BATAS API':'API GAGAL',kind:'error',note};
+          return {...row,status:response.status===401?'SESI HABIS':response.status===429?'BATAS API':response.status===504?'API TIMEOUT':response.status===502?'GANGGUAN API':'API GAGAL',kind:'error',note};
         }
         if(data?.found!==true)return {...row,status:'NAMA TIDAK DITEMUKAN',kind:'error',note:data.message||'Provider tidak menemukan nama pemilik. Ini belum tentu berarti rekening salah.'};
         if(data.is_valid===false)return {...row,status:'BEDA JAUH',kind:'far',note:`Validasi API menyatakan nama tidak cocok${typeof data.score==='number'?` (skor ${data.score}/10)`:''}. ${data.message||data.note||''}`.trim()};
         if(!data.account_name)return {...row,status:'TERVALIDASI',kind:'ok',note:`API menyatakan valid${typeof data.score==='number'?` (skor ${data.score}/10)`:''}, tetapi nama pemilik tidak dikembalikan.`};
         const actual=data.account_name;const c=compareNames(row.holder,actual,false);
         return {...row,actual,status:c.label,kind:c.kind,note:`${c.detail}${typeof data.score==='number'?` Skor API: ${data.score}/10.`:''}`};
-      }catch(err){clearTimeout(timeout);if(err.name==='AbortError')return {...row,status:'API TIMEOUT',kind:'error',note:'Tidak ada respons dalam 25 detik. Cek koneksi atau coba lagi.'};return {...row,status:'SERVER BELUM AKTIF',kind:'error',note:'Buka dashboard melalui Netlify atau jalankan server lokal. Jangan buka file HTML secara langsung.'};}
+      }catch(err){clearTimeout(timeout);if(err.name==='AbortError')return {...row,status:'WAKTU TUNGGU HABIS',kind:'error',note:'Browser menunggu 60 detik tanpa respons HTTP. Belum dapat dipastikan apakah API.CO.ID atau Netlify Function yang lambat; periksa log Functions di Netlify.'};return {...row,status:'NETLIFY TIDAK MERESPONS',kind:'error',note:location.protocol==='file:'?'Buka dashboard melalui Netlify atau server lokal; jangan buka file HTML langsung.':`Tidak ada respons dari endpoint /api/check (${err.message||'gangguan jaringan'}). Ini bukan balasan error validasi API; periksa koneksi dan log Functions Netlify.`};}
     }
     function addRow(){
       const holder=$('inputName').value.trim(),bankLabel=$('inputBank').value.trim().toUpperCase().replace(/\s+/g,' '),account=$('inputAccount').value.replace(/\D/g,'');
