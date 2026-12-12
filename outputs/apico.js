@@ -37,7 +37,8 @@ async function checkAccount({ bank, accountNumber, accountName, holder }) {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'x-api-co-id': key },
       body: JSON.stringify({ bank_code: getBankCode(bankName), account_number: account, account_name: name }),
-      signal: AbortSignal.timeout(25000)
+      // Keep under Netlify's 60-second synchronous function limit so auth/logging can finish.
+      signal: AbortSignal.timeout(50000)
     });
     const raw = await response.text();
     let result;
@@ -60,7 +61,7 @@ async function checkAccount({ bank, accountNumber, accountName, holder }) {
     };
   } catch (error) {
     const timeout = error.name === 'TimeoutError' || error.name === 'AbortError';
-    return { httpStatus: timeout ? 504 : 502, body: { message: timeout ? 'API.CO.ID tidak merespons dalam 25 detik.' : 'Tidak dapat menghubungi API.CO.ID.' } };
+    return { httpStatus: timeout ? 504 : 502, body: { message: timeout ? 'API.CO.ID tidak merespons dalam 50 detik.' : 'Tidak dapat menghubungi API.CO.ID.' } };
   }
 }
 
