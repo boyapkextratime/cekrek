@@ -33,17 +33,24 @@ async function checkAccount({ bank, accountNumber, accountName, holder }) {
   if (!name) return { httpStatus: 400, body: { message: 'Nama pemilik rekening wajib diisi untuk dicocokkan.' } };
 
   try {
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'x-api-co-id': key },
-      body: JSON.stringify({ bank_code: getBankCode(bankName), account_number: account, account_name: name }),
+    const url = new URL(API_URL);
+    url.searchParams.set('bank_code', getBankCode(bankName));
+    url.searchParams.set('account_number', account);
+    url.searchParams.set('account_name', name);
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json', 'x-api-co-id': key },
       // Keep under Netlify's 60-second synchronous function limit so auth/logging can finish.
       signal: AbortSignal.timeout(50000)
     });
     const raw = await response.text();
     let result;
     try { result = JSON.parse(raw); } catch { result = { message: raw || 'Respons provider bukan JSON.' }; }
-    if (!response.ok) return { httpStatus: response.status, body: result };
+    if (!response.ok) {
+      // Log status only; never log account numbers, names, or API keys.
+      console.error('API.CO.ID validation returned HTTP status:', response.status);
+      return { httpStatus: response.status, body: result };
+    }
     if (result?.is_success === false) return { httpStatus: 502, body: { message: result.message || result.data?.message || 'Provider menolak permintaan.' } };
     const data = result?.data && typeof result.data === 'object' ? result.data : result;
     if (typeof data.is_valid !== 'boolean') return { httpStatus: 502, body: { message: data.message || result.message || 'Respons validasi tidak lengkap dari provider.' } };
@@ -61,7 +68,8 @@ async function checkAccount({ bank, accountNumber, accountName, holder }) {
     };
   } catch (error) {
     const timeout = error.name === 'TimeoutError' || error.name === 'AbortError';
-    return { httpStatus: timeout ? 504 : 502, body: { message: timeout ? 'API.CO.ID tidak merespons dalam 50 detik.' : 'Tidak dapat menghubungi API.CO.ID.' } };
+    if (!timeout) console.error('API.CO.ID connection failed:', error.name, error.cause?.code || 'no network code');
+    return { httpStatus: timeout ? 504 : 502, body: { message: timeout ? 'API.CO.ID tidak merespons dalam 50 detik.' : 'Netlify Function tidak dapat tersambung ke API.CO.ID.' } };
   }
 }
 
